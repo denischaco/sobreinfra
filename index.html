@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorador de Autopercepción</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Windows 98 Classic -->
+    <!-- Application Structure Plan: La aplicación está diseñada como una simulación de escritorio de Windows 98 para crear una experiencia de usuario nostálgica y atractiva que enmascara un test de autoevaluación. El flujo comienza al hacer clic en un icono de "programa", lo que lanza un "instalador". Este instalador es en realidad un cuestionario interactivo. La interacción clave es el uso de ventanas modales de confirmación ("¿Estás seguro?") para profundizar en las respuestas iniciales del usuario, desafiando tanto la sobreconfianza como la infravaloración. Esta estructura gamificada fue elegida para reducir la probabilidad de respuestas socialmente deseables y fomentar una autoevaluación más honesta en un entorno privado y lúdico. El final del flujo presenta un análisis visual simple en una ventana de "instalación completa", proporcionando retroalimentación inmediata, y culmina con una ventana final con enlaces a recursos externos para una mayor profundización en los conceptos. -->
+    <!-- Visualization & Content Choices: 
+        - Información del Reporte: Tendencia del usuario hacia la sobreconfianza vs. infravaloración. -> Meta: Mostrar un resumen visual del resultado del test. -> Método de Presentación: Gráfico de barras horizontales. -> Interacción: El usuario visualiza el gráfico estático al final del test. -> Justificación: Un gráfico de barras es una forma clara y directa de comparar dos puntuaciones opuestas, facilitando una comprensión rápida del propio sesgo de autopercepción. -> Librería: Chart.js (Canvas).
+        - Información del Reporte: Nivel de confianza del usuario en cada pregunta. -> Meta: Fomentar la introspección y desafiar la respuesta inicial. -> Método de Presentación: Ventanas de diálogo modales. -> Interacción: El usuario debe confirmar o reconsiderar su respuesta inicial haciendo clic en 'Sí' o 'No'. -> Justificación: Esta mecánica, central en la idea original, sirve para probar la convicción del usuario y es una forma efectiva de implementar el concepto de "doble chequeo" para revelar sesgos. -> Método: HTML/CSS/JS.
+        - Información del Reporte: Conceptos de Dunning-Kruger y Síndrome del Impostor. -> Meta: Proveer contexto educativo. -> Método de Presentación: Bloques de texto explicativos y enlaces de video. -> Interacción: Lectura y navegación a recursos externos. -> Justificación: Es crucial que el usuario entienda los conceptos detrás del test para interpretar correctamente sus resultados y tener la opción de aprender más sobre el tema. -> Método: HTML y enlaces URL.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #008080;
+            font-family: 'Tahoma', 'Geneva', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        .win-window {
+            background-color: #c0c0c0;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #000000;
+            border-bottom: 2px solid #000000;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            padding: 3px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .win-title-bar {
+            background: linear-gradient(to right, #000080, #1084d0);
+            color: white;
+            padding: 2px 4px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: move;
+        }
+        .win-title-bar-button {
+            background-color: #c0c0c0;
+            border-top: 1px solid #ffffff;
+            border-left: 1px solid #ffffff;
+            border-right: 1px solid #000000;
+            border-bottom: 1px solid #000000;
+            width: 16px;
+            height: 14px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .win-content {
+            background-color: white;
+            border: 1px solid #808080;
+            padding: 1rem;
+        }
+        .win-button {
+            background-color: #c0c0c0;
+            border-top: 1px solid #ffffff;
+            border-left: 1px solid #ffffff;
+            border-right: 1px solid #000000;
+            border-bottom: 1px solid #000000;
+            padding: 2px 12px;
+            box-shadow: 1px 1px 1px #808080;
+        }
+        .win-button:active {
+            border-top: 1px solid #000000;
+            border-left: 1px solid #000000;
+            border-right: 1px solid #ffffff;
+            border-bottom: 1px solid #ffffff;
+            box-shadow: none;
+        }
+        .desktop-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 80px;
+            text-align: center;
+            color: white;
+            cursor: pointer;
+            padding: 8px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .desktop-icon:focus {
+            background-color: rgba(0,0,128,0.5);
+        }
+        .desktop-icon-img {
+            width: 32px;
+            height: 32px;
+            margin-bottom: 4px;
+        }
+        .taskbar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: #c0c0c0;
+            border-top: 2px solid #ffffff;
+            padding: 2px;
+            display: flex;
+            align-items: center;
+            z-index: 100;
+        }
+        .start-button {
+            font-weight: bold;
+        }
+        .clock {
+            border: 1px solid #808080;
+            border-top-color: #000;
+            border-left-color: #000;
+            padding: 0 8px;
+            margin-left: auto;
+            margin-right: 4px;
+        }
+        .progress-bar-container {
+            border: 1px solid #808080;
+            padding: 2px;
+        }
+        .progress-bar {
+            background-color: #000080;
+            height: 20px;
+            width: 0%;
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="desktop" class="w-full h-screen p-4 flex justify-center items-start">
+        <div id="icon-emprender" class="desktop-icon" tabindex="0">
+            <div class="desktop-icon-img bg-yellow-400 border-2 border-white flex items-center justify-center text-black font-bold text-2xl">E</div>
+            <span>EmprenderPro.exe</span>
+        </div>
+    </div>
+    
+    <div id="disclaimer-window" class="win-window w-full max-w-md hidden" style="z-index: 10;">
+        <div class="win-title-bar">
+            <span>Acuerdo de Licencia</span>
+        </div>
+        <div class="p-2">
+            <h2 class="font-bold text-lg mb-2">¡Atención!</h2>
+            <p class="text-sm mb-4">Este es un experimento sin rigurosidad académica, diseñado para fomentar la autorreflexión. No debe tomarse como un diagnóstico psicológico. Se recomienda consultar a un profesional de la salud mental antes de tomar decisiones importantes basadas en estos resultados. Tu participación es anónima y privada.</p>
+            <div class="flex justify-center">
+                <button id="accept-disclaimer" class="win-button">Acepto los términos</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="installer-window" class="win-window w-full max-w-lg hidden" style="z-index: 10;">
+        <div class="win-title-bar">
+            <span>Instalación de EmprenderPro</span>
+        </div>
+        <div class="p-4 space-y-4">
+            <p id="installer-text">Iniciando análisis de perfil...</p>
+            <div class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar"></div>
+            </div>
+            <div id="question-container" class="space-y-2 hidden">
+                <p id="question-text" class="font-bold"></p>
+                <div id="options-container" class="flex flex-col items-start space-y-2"></div>
+            </div>
+            <div class="text-right">
+                 <button id="next-button" class="win-button hidden">Siguiente ></button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="confirm-window" class="win-window w-full max-w-sm hidden" style="z-index: 20;">
+        <div class="win-title-bar">
+            <span>Confirmación</span>
+        </div>
+        <div class="p-4 text-center">
+            <p id="confirm-text" class="mb-4">¿Estás seguro?</p>
+            <div class="flex justify-center space-x-4">
+                <button id="confirm-yes" class="win-button">Sí</button>
+                <button id="confirm-no" class="win-button">No</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="results-window" class="win-window w-full max-w-xl hidden" style="z-index: 10;">
+        <div class="win-title-bar">
+            <span>Análisis Completado</span>
+        </div>
+        <div class="p-4 space-y-4">
+            <p class="font-bold">¡Instalación de 'EmprenderPro' finalizada!</p>
+            <p>Este es un análisis de tu percepción sobre tus capacidades para este nuevo desafío. No es una medida de tu habilidad real, sino una reflexión sobre tu punto de partida mental.</p>
+            <div class="chart-container relative h-48 md:h-64 mx-auto max-w-lg">
+                <canvas id="results-chart"></canvas>
+            </div>
+            <div>
+                <h3 class="font-bold text-blue-800">Sobreconfianza (Efecto Dunning-Kruger)</h3>
+                <p class="text-sm">Es la tendencia a sobreestimar las propias habilidades. Un puntaje alto aquí sugiere que podrías estar subestimando la complejidad de nuevos desafíos. Es bueno tener confianza, pero asegúrate de que esté respaldada por un aprendizaje y una retroalimentación constantes.</p>
+            </div>
+            <div>
+                <h3 class="font-bold text-green-800">Infravaloración (Síndrome del Impostor)</h3>
+                <p class="text-sm">Es la dificultad para reconocer los propios logros, atribuyéndolos a la suerte. Un puntaje alto sugiere que podrías estar dudando de tus capacidades más de lo justificado. Recuerda tus éxitos pasados y permítete reconocer tu valía.</p>
+            </div>
+            <div class="text-center">
+                <button id="close-results" class="win-button">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="links-window" class="win-window w-full max-w-xl hidden" style="z-index: 11;">
+        <div class="win-title-bar">
+            <span>Sugerencias de contenido</span>
+        </div>
+        <div class="p-4 space-y-4">
+            <p class="font-bold">Si quieres profundizar más, aquí tienes algunos recursos recomendados:</p>
+            <div>
+                <h3 class="font-bold text-blue-800">Sobreconfianza (Dunning-Kruger)</h3>
+                <ul class="list-disc list-inside space-y-1 mt-2">
+                    <li><a href="https://www.youtube.com/watch?v=3-Tf47zP4Wk" target="_blank" class="text-blue-600 hover:underline">El Efecto Dunning-Kruger: ¿Por qué los incompetentes no saben que son incompetentes?</a></li>
+                    <li><a href="https://www.youtube.com/watch?v=p1-bFj2E4qI" target="_blank" class="text-blue-600 hover:underline">El Efecto Dunning-Kruger (El sesgo del Incompetente)</a></li>
+                    <li><a href="https://www.youtube.com/watch?v=p0vV8E6qW2Q" target="_blank" class="text-blue-600 hover:underline">Dunning Kruger: La arrogancia del principiante</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-green-800">Infravaloración (Síndrome del Impostor)</h3>
+                <ul class="list-disc list-inside space-y-1 mt-2">
+                    <li><a href="https://www.youtube.com/watch?v=k-S6770Tj8M" target="_blank" class="text-blue-600 hover:underline">Síndrome del Impostor: Cómo Superarlo</a></li>
+                    <li><a href="https://www.youtube.com/watch?v=GjYJgLd8f34" target="_blank" class="text-blue-600 hover:underline">¿Crees que no eres lo suficientemente bueno? El síndrome del impostor</a></li>
+                    <li><a href="https://www.youtube.com/watch?v=52KxQd0JzN8" target="_blank" class="text-blue-600 hover:underline">Síndrome del Impostor: ¿Por qué me siento así?</a></li>
+                </ul>
+            </div>
+            <div class="text-center">
+                <button id="close-links" class="win-button">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="taskbar">
+        <button class="win-button start-button">
+            <span class="font-bold">▶</span> Inicio
+        </button>
+        <div class="clock" id="clock"></div>
+    </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const desktop = document.getElementById('desktop');
+        const iconEmprender = document.getElementById('icon-emprender');
+        const disclaimerWindow = document.getElementById('disclaimer-window');
+        const acceptDisclaimerButton = document.getElementById('accept-disclaimer');
+        const installerWindow = document.getElementById('installer-window');
+        const confirmWindow = document.getElementById('confirm-window');
+        const resultsWindow = document.getElementById('results-window');
+        const linksWindow = document.getElementById('links-window');
+        const closeResultsButton = document.getElementById('close-results');
+        const closeLinksButton = document.getElementById('close-links');
+
+        const installerText = document.getElementById('installer-text');
+        const progressBar = document.getElementById('progress-bar');
+        const questionContainer = document.getElementById('question-container');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const nextButton = document.getElementById('next-button');
+        
+        const confirmText = document.getElementById('confirm-text');
+        const confirmYes = document.getElementById('confirm-yes');
+        const confirmNo = document.getElementById('confirm-no');
+        
+        const clockElement = document.getElementById('clock');
+        
+        let overconfidenceScore = 0;
+        let impostorScore = 0;
+        let currentQuestionIndex = 0;
+        let selectedOption = null;
+        let confirmCallback = null;
+
+        const questions = [
+            {
+                text: "Tienes una idea para un nuevo negocio. ¿Crees que tienes el conocimiento necesario para crear un plan de negocios sólido desde cero?",
+                options: [
+                    { text: "Sí, absolutamente. Sé exactamente lo que hay que hacer.", score: { d: 3, i: 0 } },
+                    { text: "Tengo una idea general, pero necesitaría investigar y aprender.", score: { d: 0, i: 0 } },
+                    { text: "No, no sabría por dónde empezar. Me sentiría perdido.", score: { d: 0, i: 3 } }
+                ],
+                confirmations: {
+                    high: "¿Seguro? Un plan de negocios tiene muchas partes: finanzas, marketing, operaciones...",
+                    low: "Es normal no saberlo todo. ¿Pero estás seguro de que subestimas completamente tu capacidad para aprenderlo?"
+                }
+            },
+            {
+                text: "Durante una reunión importante, presentas tu proyecto y alguien con más experiencia te hace una crítica constructiva. ¿Cómo reaccionas?",
+                options: [
+                    { text: "Defiendo mi punto firmemente. Probablemente no entendió mi visión.", score: { d: 3, i: 0 } },
+                    { text: "Agradezco el feedback, lo analizo y veo cómo puede mejorar mi proyecto.", score: { d: 0, i: 0 } },
+                    { text: "Me siento expuesto y dudo de todo el proyecto. Quizás tiene razón y mi idea no es buena.", score: { d: 0, i: 3 } }
+                ],
+                confirmations: {
+                    high: "¿Incluso si la crítica es de un experto reconocido en el área? ¿No hay posibilidad de que tenga algo de razón?",
+                    low: "Una crítica no invalida todo tu trabajo. ¿Realmente crees que una sola opinión define el valor de tu idea?"
+                }
+            },
+            {
+                text: "Has conseguido un gran éxito en tu proyecto. ¿A qué lo atribuyes principalmente?",
+                options: [
+                    { text: "A mi talento y mi esfuerzo. Era el resultado esperado.", score: { d: 2, i: 0 } },
+                    { text: "A una mezcla de mi trabajo, el apoyo del equipo y un poco de buena suerte.", score: { d: 0, i: 0 } },
+                    { text: "Tuve suerte. Estuve en el lugar correcto en el momento adecuado.", score: { d: 0, i: 3 } }
+                ],
+                confirmations: {
+                    high: "¿Estás diciendo que no hubo factores externos o ayuda de otros que contribuyeron significativamente?",
+                    low: "La suerte ayuda, pero ¿no crees que tus habilidades te pusieron en posición de aprovecharla?"
+                }
+            },
+            {
+                text: "Se presenta la oportunidad de liderar un equipo para un nuevo desafío. ¿Te sientes preparado para asumir el rol?",
+                options: [
+                    { text: "Por supuesto. Soy la mejor persona para este trabajo.", score: { d: 3, i: 0 } },
+                    { text: "Sería un reto, pero creo que con esfuerzo y aprendiendo sobre la marcha, podría hacerlo.", score: { d: 0, i: 0 } },
+                    { text: "No, creo que hay personas mucho más calificadas que yo. Sería un fraude.", score: { d: 0, i: 3 } }
+                ],
+                confirmations: {
+                    high: "Liderar es más que dar órdenes. Implica empatía, gestión de conflictos... ¿Consideras todas esas áreas?",
+                    low: "Todos sienten algo de miedo ante un nuevo reto. ¿Esas dudas te impiden ver tus verdaderas fortalezas?"
+                }
+            }
+        ];
+
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            clockElement.textContent = `${hours}:${minutes}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function makeDraggable(windowElement) {
+            const titleBar = windowElement.querySelector('.win-title-bar');
+            let isDragging = false;
+            let offsetX, offsetY;
+
+            titleBar.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                offsetX = e.clientX - windowElement.offsetLeft;
+                offsetY = e.clientY - windowElement.offsetTop;
+                windowElement.style.zIndex = parseInt(windowElement.style.zIndex || 10) + 1;
+                document.querySelectorAll('.win-window').forEach(win => {
+                    if (win !== windowElement) {
+                        win.style.zIndex = Math.max(10, parseInt(win.style.zIndex || 10) - 1);
+                    }
+                });
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    windowElement.style.left = `${e.clientX - offsetX}px`;
+                    windowElement.style.top = `${e.clientY - offsetY}px`;
+                }
+            });
+
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+        
+        document.querySelectorAll('.win-window').forEach(makeDraggable);
+
+        iconEmprender.addEventListener('dblclick', () => {
+            disclaimerWindow.classList.remove('hidden');
+        });
+
+        acceptDisclaimerButton.addEventListener('click', () => {
+            disclaimerWindow.classList.add('hidden');
+            installerWindow.classList.remove('hidden');
+            startInstallation();
+        });
+        
+        function startInstallation() {
+            currentQuestionIndex = 0;
+            overconfidenceScore = 0;
+            impostorScore = 0;
+            updateProgressBar();
+            setTimeout(() => {
+                installerText.classList.add('hidden');
+                questionContainer.classList.remove('hidden');
+                nextButton.classList.remove('hidden');
+                nextButton.disabled = true;
+                displayQuestion();
+            }, 1000);
+        }
+        
+        function displayQuestion() {
+            const q = questions[currentQuestionIndex];
+            questionText.textContent = q.text;
+            optionsContainer.innerHTML = '';
+            selectedOption = null;
+            nextButton.disabled = true;
+
+            q.options.forEach((option, index) => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center space-x-2';
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'option';
+                radio.value = index;
+                radio.addEventListener('change', () => {
+                    selectedOption = option;
+                    nextButton.disabled = false;
+                });
+                label.appendChild(radio);
+                const span = document.createElement('span');
+                span.textContent = option.text;
+                label.appendChild(span);
+                optionsContainer.appendChild(label);
+            });
+        }
+        
+        nextButton.addEventListener('click', () => {
+            if (!selectedOption) return;
+
+            const q = questions[currentQuestionIndex];
+            
+            if (selectedOption.score.d > 0 && q.confirmations.high) {
+                showConfirmation(q.confirmations.high, (confirmed) => {
+                    if (confirmed) {
+                        overconfidenceScore += selectedOption.score.d;
+                    } else {
+                        overconfidenceScore += 1;
+                    }
+                    proceedToNextQuestion();
+                });
+            } else if (selectedOption.score.i > 0 && q.confirmations.low) {
+                 showConfirmation(q.confirmations.low, (confirmed) => {
+                    if (confirmed) {
+                        impostorScore += selectedOption.score.i;
+                    } else {
+                        impostorScore += 1;
+                    }
+                    proceedToNextQuestion();
+                });
+            } else {
+                overconfidenceScore += selectedOption.score.d;
+                impostorScore += selectedOption.score.i;
+                proceedToNextQuestion();
+            }
+        });
+        
+        function showConfirmation(text, callback) {
+            confirmText.textContent = text;
+            confirmWindow.classList.remove('hidden');
+            confirmCallback = callback;
+        }
+        
+        confirmYes.addEventListener('click', () => {
+            confirmWindow.classList.add('hidden');
+            if(confirmCallback) confirmCallback(true);
+        });
+        
+        confirmNo.addEventListener('click', () => {
+            confirmWindow.classList.add('hidden');
+            if(confirmCallback) confirmCallback(false);
+        });
+
+        function proceedToNextQuestion() {
+            currentQuestionIndex++;
+            updateProgressBar();
+            if (currentQuestionIndex < questions.length) {
+                displayQuestion();
+            } else {
+                finishInstallation();
+            }
+        }
+        
+        function updateProgressBar() {
+            const progress = (currentQuestionIndex / questions.length) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+        
+        function finishInstallation() {
+            installerText.textContent = "Finalizando instalación...";
+            installerText.classList.remove('hidden');
+            questionContainer.classList.add('hidden');
+            nextButton.classList.add('hidden');
+            progressBar.style.width = '100%';
+            
+            setTimeout(() => {
+                installerWindow.classList.add('hidden');
+                resultsWindow.classList.remove('hidden');
+                displayResults();
+            }, 1500);
+        }
+
+        let chartInstance = null;
+        function displayResults() {
+            const ctx = document.getElementById('results-chart').getContext('2d');
+            const maxScore = questions.reduce((acc, q) => Math.max(acc, q.options[0].score.d, q.options[2].score.i), 0) * questions.length;
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Infravaloración', 'Sobreconfianza'],
+                    datasets: [{
+                        label: 'Puntuación',
+                        data: [impostorScore, overconfidenceScore],
+                        backgroundColor: [
+                            'rgba(34, 139, 34, 0.6)',
+                            'rgba(0, 0, 139, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgb(34, 139, 34)',
+                            'rgb(0, 0, 139)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: maxScore,
+                            grid: {
+                                color: '#c0c0c0'
+                            }
+                        },
+                        y: {
+                           grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Balance de Autopercepción'
+                        }
+                    }
+                }
+            });
+        }
+        
+        closeResultsButton.addEventListener('click', () => {
+            resultsWindow.classList.add('hidden');
+            linksWindow.classList.remove('hidden');
+        });
+
+        closeLinksButton.addEventListener('click', () => {
+            linksWindow.classList.add('hidden');
+        });
+    });
+</script>
+</body>
+</html>
